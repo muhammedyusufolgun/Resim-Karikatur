@@ -14,25 +14,40 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: SDK
-        run: sdkmanager --install "platforms;android-35" "build-tools;34.0.0"
+      - name: Download verified Android build tools
+        run: |
+          set -euo pipefail
+          mkdir -p sdk
+          curl -fL --retry 3 https://dl.google.com/android/repository/platform-35_r02.zip -o sdk/platform.zip
+          curl -fL --retry 3 https://dl.google.com/android/repository/build-tools_r34-linux.zip -o sdk/buildtools.zip
+          curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.38.0/ecj-3.38.0.jar -o sdk/ecj.jar
+          echo "0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0  sdk/platform.zip" | sha256sum -c
+          echo "e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f  sdk/buildtools.zip" | sha256sum -c
+          echo "97c566b120009c203a2fc8b291f4a9adbc171cf1ccb70f06f6b4e1828c00ce8e  sdk/ecj.jar" | sha256sum -c
+          unzip -q sdk/platform.zip -d sdk
+          unzip -q sdk/buildtools.zip -d sdk
       - name: Test image engine
         run: |
           mkdir -p out/test
           javac -encoding UTF-8 -d out/test app/src/main/java/com/olgun/akillikarikatur/ImageEngine.java tests/EngineTest.java
           java -cp out/test EngineTest
       - name: Build APK
-        run: gradle :app:assembleDebug --no-daemon
-      - name: Verify package signature
         run: |
-          mkdir -p deliver
-          cp app/build/outputs/apk/debug/app-debug.apk 'deliver/Resim Efekt.apk'
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose 'deliver/Resim Efekt.apk'
+          set -euo pipefail
+          BT="$PWD/sdk/android-14"
+          ANDROID="$PWD/sdk/android-35/android.jar"
+          mkdir -p build/gen build/classes build/dex deliver
+          "$BT/aapt2" compile --dir app/src/main/res -o build/resources.zip
+          "$BT/aapt2" link -I "$ANDROID" --manifest app/src/main/AndroidManifest.xml --java build/gen --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 2.0 -o build/resources.apk build/resources.zip
+          java -jar sdk/ecj.jar -1.8 -encoding UTF-8 -classpath "$ANDROID" -d build/classes $(find app/src/main/java build/gen -name '*.java')
+          "$BT/d8" --min-api 26 --lib "$ANDROID" --output build/dex $(find build/classes -name '*.class')
+          cp build/resources.apk build/unsigned.apk
+          (cd build/dex && zip -q ../unsigned.apk classes.dex)
+          "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
+          keytool -genkeypair -keystore build/ci.jks -storepass android -keypass android -alias ci -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Resim Efekt CI"
+          "$BT/apksigner" sign --ks build/ci.jks --ks-pass pass:android --key-pass pass:android --out 'deliver/Resim Efekt.apk' build/aligned.apk
+          "$BT/apksigner" verify --verbose 'deliver/Resim Efekt.apk'
+          "$BT/zipalign" -c 4 'deliver/Resim Efekt.apk'
       - uses: actions/upload-artifact@v4
         with:
           name: Resim-Efekt-APK
