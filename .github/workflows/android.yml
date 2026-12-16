@@ -1,0 +1,37 @@
+name: Resim Efekt APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: SDK
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - name: Test image engine
+        run: |
+          mkdir -p out/test
+          javac -encoding UTF-8 -d out/test app/src/main/java/com/olgun/akillikarikatur/ImageEngine.java tests/EngineTest.java
+          java -cp out/test EngineTest
+      - name: Build APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Verify package signature
+        run: |
+          mkdir -p deliver
+          cp app/build/outputs/apk/debug/app-debug.apk 'deliver/Resim Efekt.apk'
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose 'deliver/Resim Efekt.apk'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Resim-Efekt-APK
+          path: deliver/Resim Efekt.apk
