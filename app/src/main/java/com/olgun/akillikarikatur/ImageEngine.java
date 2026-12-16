@@ -3,6 +3,17 @@ package com.olgun.akillikarikatur;
 /** Deterministic, on-device image processing. All coordinates in Face are normalized. */
 public final class ImageEngine {
     public static final String[] NAMES = {"Karikatür", "Renkli çizgi", "Kurşun kalem", "Mürekkep", "Poster", "Pastel"};
+    public static final class Step {
+        public final int style; public final float strength,line;
+        public Step(int s,float a,float b){style=s;strength=a;line=b;}
+    }
+    /** Single, ordered stack, or equal-weight independent effects. Empty is the pixel-exact original. */
+    public static int[] applyStack(int[] input,int w,int h,Step[] steps,int mode,Face[] faces){
+        if(steps==null||steps.length==0)return input.clone();
+        if(mode==0){Step s=steps[steps.length-1];return apply(input,w,h,s.style,s.strength,s.line,faces);}
+        if(mode==1){int[] out=input;for(Step s:steps){if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();out=apply(out,w,h,s.style,s.strength,s.line,faces);}return out==input?input.clone():out;}
+        int[] out=null;int count=0;for(Step s:steps){if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();int[] next=apply(input,w,h,s.style,s.strength,s.line,faces);count++;if(out==null)out=next;else for(int i=0;i<out.length;i++)out[i]=mix(out[i],next[i],1f/count);}return out;
+    }
     public static final class Face {
         public final float x,y,eye;
         public Face(float x,float y,float eye){this.x=x;this.y=y;this.eye=eye;}

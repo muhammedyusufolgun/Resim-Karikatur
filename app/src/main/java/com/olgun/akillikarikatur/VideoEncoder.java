@@ -8,7 +8,7 @@ import java.nio.*;
 import java.util.concurrent.CancellationException;
 
 public final class VideoEncoder {
-    public static final int FPS=30,SECONDS=15,FRAMES=FPS*SECONDS,SAMPLE_RATE=44100;
+    public static final int FPS=30,SECONDS=10,FRAMES=FPS*SECONDS,SAMPLE_RATE=44100;
     public interface Progress {void onProgress(int p);}
     private static void check(){if(Thread.currentThread().isInterrupted())throw new CancellationException();}
     public static void create(Scene scene,File dst,boolean vertical,int sound,Progress progress)throws Exception{
@@ -44,7 +44,7 @@ public final class VideoEncoder {
             if(!muxStarted)throw new IOException("Video kodlanamadı");mux.stop();muxStarted=false;
         }finally{if(gl!=null)gl.close();if(surface!=null)surface.release();if(codec!=null){if(started)try{codec.stop();}catch(Exception ignored){}codec.release();}if(mux!=null){if(muxStarted)try{mux.stop();}catch(Exception ignored){}mux.release();}if(frame!=null)frame.recycle();}
     }
-    private static short pcm(int i,int choice){
+    static short pcm(int i,int choice){
         if(choice==0)return 0;double t=i/(double)SAMPLE_RATE;
         double val=0;
         if(choice==1||choice==3){
@@ -90,7 +90,7 @@ public final class VideoEncoder {
             while(ex.getSampleTime()>=0){long time=ex.getSampleTime();if(first<0)first=time;last=Math.max(last,time);frames++;ex.advance();}
             if(frames!=FRAMES||first<0||Math.abs((last-first)-((FRAMES-1)*1000000L/FPS))>100000)throw new IOException("Video kare sayısı/süresi hatalı: "+frames);
             ex.unselectTrack(video);ex.selectTrack(audio);ex.seekTo(0,MediaExtractor.SEEK_TO_CLOSEST_SYNC);long audioFirst=ex.getSampleTime(),audioLast=audioFirst;while(ex.getSampleTime()>=0){audioLast=Math.max(audioLast,ex.getSampleTime());ex.advance();}
-            if(audioFirst<0||audioLast-audioFirst<14_850_000L||audioLast-audioFirst>15_100_000L)throw new IOException("Ses süresi hatalı");
+            if(audioFirst<0||audioLast-audioFirst<SECONDS*1_000_000L-150_000L||audioLast-audioFirst>SECONDS*1_000_000L+100_000L)throw new IOException("Ses süresi hatalı");
         }finally{ex.release();}
     }
     private static final class Gl{

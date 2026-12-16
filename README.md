@@ -1,29 +1,29 @@
-# Resim Efekt 2.0
+# Resim Efekt 3.0
 
-Android fotoğraf efektleri ve çevrimdışı çizim canlandırma uygulaması. Muhammed Yusuf OLGUN için hazırlanmıştır.
+Android 8+ çevrimdışı fotoğraf ve çizim canlandırma stüdyosu. Muhammed Yusuf OLGUN için hazırlanmıştır.
 
-## Kullanım
-- Fotoğraf efektleri: galeri, Karikatür, Renkli çizgi, Kurşun kalem, Mürekkep, Poster ve Pastel; güç/çizgi ayarı, karşılaştırma, PNG kaydetme ve paylaşma.
-- Canlandırma: kameradan tam çözünürlüklü çekim ya da galeriden seçim. Beyaz/açık kâğıtta bilgisayarlı görü ile en fazla beş bölge otomatik ayrılır; manuel seçimde kutu çizilerek ayrı bölge ve hareket seçilir. Fotoğrafın tamamında kamera hareketi kullanılabilir.
-- Türkçe komutlar: anahtar kelimelerle desteklenen hareketler (ilerle, zıpla, yürü, dans, uç, salla, dön, yakınlaş, titre) ve yağmur/kar/ışıltı ortamı. Bütün belirtilen hareketler 2B geometrik efektlerdir; anatomik iskelet, gerçekçi yürüyüş, tekerlek veya göz bağımsız takibi yoktur.
-- Video: 1280×720 ya da 720×1280, sabit 450 kare/30 FPS/15 saniye. Android H.264 video (öncelik Baseline) ve AAC-LC mono 44.1 kHz ses. Özgün sentezlenmiş müzik ve ses efektleri, sessiz seçeneği. Her dosyada iki parça ve görüntü kare sayısı/süre/çözünürlük kontrol edilir.
-- Sesli video önizlemesi ve Android sistem paylaşımı ile WhatsApp, Gmail/e-posta ve benzeri uygulamalar (alıcıda standart MP4 oynatıcı yeterli). Android 10+ galerisine Movies/ResimEfekt klasöründe otomatik kayıt; Android 8–9 sistem belge seçicisi ile kayıt.
-- İnternet izni, sunucu, hesap, reklam ve filigran yok. Fotoğraflar cihaz dışına otomatik gönderilmez.
+## Fotoğraf efektleri
+- Başlangıç ve yeni fotoğraf için **Yok**: orijinal görüntüyü geri getirir; altı filtre korunur.
+- Tek: bir filtre. Sıralı: seçilen sırada zincir. Toplu: filtreleri ayrı ayrı orijinale işleyip eşit ağırlıkla birleştirir. Alt listede seçili filtreye dokunarak güç ve kontur ayarlanır. Filtre kartına yeniden dokunmak çoklu modda filtreyi kaldırır.
+- Sabit önizleme, yüz algılama, sürüklenebilir orijinal karşılaştırması, PNG kaydetme, paylaşma; mevcut sonuç doğrudan canlandırmaya aktarılabilir.
 
-## Sınırlar
-Açık kâğıt üzerinde bölge algılama şekil/kontrast tabanlıdır, insan/hayvan/araç için eğitilmiş semantik model değildir. Komutlar serbest metin üretken yapay zekâ değildir. Gerçekçi üretken video AI için ayrıca model veya API gerekir. Cihazın H.264 ve AAC kodlayıcı desteği, depolama alanı ve bellek gerekir; bütün cihazlarda ve üçüncü taraf paylaşım uygulamalarında gerçek cihaz doğrulaması henüz yapılmadı. 15 saniyelik AAC çerçeve yuvarlaması nedeniyle kapsayıcı süresi birkaç milisaniye sapabilir.
+## Canlandırma
+- Otomatik, Manuel ve Türkçe komut aynı satırda.
+- Kâğıda çizilen şekiller için otomatik bölge algılama, normal fotoğrafta kamera hareketi.
+- Manuel: dikdörtgen, kare, serbest el ile kapalı çokgen maskesi; en fazla sekiz alan. Alanı dokunarak seçin, içine dokunup sürükleyin, köşe tutamacıyla veya iki parmakla büyütüp küçültün. Alanı büyüt ile büyük düzenleyici açılır. Her alan için ayrı hareketler seçilebilir; canlı video önizleme düzenleyicinin yanındadır.
+- Tekli, sıralı veya toplu hareket ve hava efekti. Sıralı modda seçim sırası numaralıdır. Her ayar ve Türkçe metin değişiminden sonra önizleme yeniden hesaplanır. Ses önizleme düğmesi PCM müziği/ses efektini oynatır.
+- Türkçe komut örnekleri: “1. alan sağa gitsin, 2. alan zıplasın”; “Önce dön sonra yukarı çık”; “Aynı anda dans et ve yağmur yağsın.” Hızlı/yavaş ve temel yön/hareket/ortam ifadeleri işlenir. Tanınmayan komut durumunda bilgi gösterilir. Üretken AI, anatomik iskelet, semantik nesne modeli ve sınırsız komutlar mevcut değildir.
+- Video: sabit 720p, 30 FPS, 300 kare, 10 saniye. Yatay 1280×720/dikey 720×1280, H.264 (Baseline öncelikli) ve AAC-LC 44,1 kHz. MP4 dosyası oluşturulduktan sonra çözünürlük, kare sayısı ve ses parçası doğrulanır. Android 10+ galeriye otomatik kayıt; eski Android'de belge seçicisi. WhatsApp ve e-posta için Android sistem paylaşımı.
+- İnternet izni yok, sunucusuz, reklamsız ve filigransız. Normal fotoğraftan alan koparmada arka plan komşu renklerle yaklaşık doldurulur; gerçekçi üretken video değildir.
 
-## Android derleme
-Android Studio: SDK 35, min SDK 26 (Android 8), JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3.
-```sh
-gradle :app:assembleDebug
-```
-CI debug imzası yerel teslim edilen APK imzasından farklı olabilir. Üretim anahtarını hiçbir zaman açık depoya koymayın.
+## Derleme ve test
+Android Studio: SDK 35, min SDK 26, JDK 17, Gradle 8.9. GitHub Actions SDK komut satırı araçlarını kullanır ve debug imzalı APK oluşturur. Ana kullanıcının yerel APK'sı önceki yerel sürümle aynı anahtarla imzalanır; CI imzası farklıdır.
 
-## Test
 ```sh
 mkdir -p out/test
-javac -encoding UTF-8 -d out/test app/src/main/java/com/olgun/akillikarikatur/ImageEngine.java tests/EngineTest.java
+javac -encoding UTF-8 -d out/test app/src/main/java/com/olgun/akillikarikatur/ImageEngine.java app/src/main/java/com/olgun/akillikarikatur/MotionPlan.java tests/EngineTest.java tests/FeatureTest.java
 java -cp out/test EngineTest
+java -cp out/test FeatureTest
 ```
-Görüntü efektleri farklı boyutlarda test edilir. Gerçek Android cihazında kamera, MP4 oluşturma, video izleme ve WhatsApp/e-posta paylaşımı ayrıca denenmelidir.
+
+Cihazın H.264/AAC kodlayıcı desteği, bellek ve disk alanı gerekir. Fiziksel cihazda kamera, dokunma jestleri, sesli MP4 ve üçüncü taraf paylaşım uygulaması testi ayrıca yapılmalıdır.

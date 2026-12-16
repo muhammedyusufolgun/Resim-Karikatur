@@ -15,6 +15,7 @@ import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.ArrayList;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -30,15 +31,19 @@ public class MainActivity extends Activity {
     private Bitmap source,result;
     private int[] originalPixels;
     private ImageEngine.Face[] faces=new ImageEngine.Face[0];
-    private int style=0,strength=85,line=65;
+    private int style=-1,strength=85,line=65,stackMode=0;
+    private final ArrayList<ImageEngine.Step> steps=new ArrayList<>();
     private boolean loading=false,processing=false,exporting=false,comparing=false,dead=false;
     private float split=.5f;
-    private LinearLayout root,controls,cardRow,footer;
+    private LinearLayout root,controls,cardRow,footer,stepRow,body,previewContainer;
+    private ScrollView settingsScroll;
+    private TextView[] modes=new TextView[3];
+    private TextView animateButton;
     private Preview preview;
     private TextView gallery,compare,save,share,status,strengthValue,lineValue,reset,description;
     private SeekBar strengthBar,lineBar;
-    private TextView[] effectLabels=new TextView[6];
-    private LinearLayout[] effectCards=new LinearLayout[6];
+    private TextView[] effectLabels=new TextView[7];
+    private LinearLayout[] effectCards=new LinearLayout[7];
     private ProgressBar progress;
 
     @Override public void onCreate(Bundle state){
@@ -47,16 +52,16 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         if(state!=null){
-            style=state.getInt("style",0);strength=state.getInt("strength",85);line=state.getInt("line",65);split=state.getFloat("split",.5f);comparing=state.getBoolean("compare",false);
+            style=state.getInt("style",-1);stackMode=state.getInt("stackMode",0);int[] ids=state.getIntArray("stepIds");float[] vals=state.getFloatArray("stepValues");if(ids!=null&&vals!=null&&vals.length==2*ids.length){for(int n=0;n<ids.length;n++)if(ids[n]>=0&&ids[n]<6)steps.add(new ImageEngine.Step(ids[n],vals[n*2],vals[n*2+1]));}if(steps.isEmpty())style=-1;strength=state.getInt("strength",85);line=state.getInt("line",65);split=state.getFloat("split",.5f);comparing=state.getBoolean("compare",false);
         }
         createUi();
         if(state!=null&&state.getString("photo")!=null)load(Uri.parse(state.getString("photo")));
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration c){
-        super.onConfigurationChanged(c);setPreviewHeight();preview.invalidate();
+        super.onConfigurationChanged(c);layoutEditor();preview.invalidate();
     }
     @Override protected void onSaveInstanceState(Bundle b){
-        super.onSaveInstanceState(b);if(photo!=null)b.putString("photo",photo.toString());b.putInt("style",style);b.putInt("strength",strength);b.putInt("line",line);b.putFloat("split",split);b.putBoolean("compare",comparing);
+        super.onSaveInstanceState(b);if(photo!=null)b.putString("photo",photo.toString());b.putInt("style",style);b.putInt("stackMode",stackMode);int[] ids=new int[steps.size()];float[] vals=new float[steps.size()*2];for(int i=0;i<ids.length;i++){ImageEngine.Step st=steps.get(i);ids[i]=st.style;vals[2*i]=st.strength;vals[2*i+1]=st.line;}b.putIntArray("stepIds",ids);b.putFloatArray("stepValues",vals);b.putInt("strength",strength);b.putInt("line",line);b.putFloat("split",split);b.putBoolean("compare",comparing);
     }
     @Override protected void onDestroy(){
         dead=true;generation.incrementAndGet();worker.shutdownNow();super.onDestroy();
@@ -94,10 +99,10 @@ public class MainActivity extends Activity {
         gallery=button("+ Fotoğraf",WHITE,PURPLE,BORDER);gallery.setContentDescription("Galeriden yeni fotoğraf seç");header.addView(gallery,lp(-2,42));gallery.setOnClickListener(v->pick());
         root.addView(header,lp(-1,-2));
         LinearLayout nav=row();nav.setPadding(dp(16),0,dp(16),dp(9));TextView a=button("Fotoğraf efektleri",LIGHT,PURPLE,0);nav.addView(a,new LinearLayout.LayoutParams(0,dp(40),1));
-        TextView video=button("Canlandırma  ▶",PURPLE,WHITE,0);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(0,dp(40),1);vp.setMarginStart(dp(8));nav.addView(video,vp);
-        video.setOnClickListener(v->{Intent i=new Intent(this,AnimationActivity.class);if(photo!=null){i.setData(photo);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);}startActivity(i);});root.addView(nav,lp(-1,-2));
+        TextView video=button("Canlandırma  ▶",PURPLE,WHITE,0);animateButton=video;LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(0,dp(40),1);vp.setMarginStart(dp(8));nav.addView(video,vp);
+        video.setOnClickListener(v->openAnimation());root.addView(nav,lp(-1,-2));
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);
-        LinearLayout content=vertical();content.setPadding(dp(16),0,dp(16),dp(20));sc.addView(content,new ScrollView.LayoutParams(-1,-2));root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout content=vertical();content.setPadding(dp(16),0,dp(16),dp(20));sc.addView(content,new ScrollView.LayoutParams(-1,-2));settingsScroll=sc;
 
         LinearLayout previewCard=vertical();previewCard.setPadding(dp(8),dp(8),dp(8),dp(10));previewCard.setBackground(bg(WHITE,20,BORDER));
         preview=new Preview();preview.setContentDescription("Fotoğraf önizlemesi. Fotoğraf seçmek için dokunun.");previewCard.addView(preview,lp(-1,290));setPreviewHeight();
@@ -108,25 +113,27 @@ public class MainActivity extends Activity {
         compare.setOnClickListener(v->{if(result==null)return;comparing=!comparing;split=.5f;preview.invalidate();update();});
         previewCard.addView(bar,lp(-1,-2));
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setIndeterminateTintList(ColorStateList.valueOf(PURPLE));progress.setVisibility(View.GONE);previewCard.addView(progress,lp(-1,4));
-        content.addView(previewCard,lp(-1,-2));gap(content,18);
+        previewContainer=previewCard;body=vertical();body.addView(previewCard);body.addView(sc);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));layoutEditor();gap(content,8);
 
         LinearLayout effectHead=row();effectHead.addView(txt("Efektler",19,INK,true));spacer(effectHead);
         reset=txt("Sıfırla",13,PURPLE,true);reset.setPadding(dp(12),dp(10),0,dp(10));reset.setGravity(Gravity.CENTER);reset.setClickable(true);reset.setFocusable(true);
-        reset.setOnClickListener(v->{style=0;strength=85;line=65;strengthBar.setProgress(strength);lineBar.setProgress(line);comparing=false;syncEffects();requestRender(0);});
+        reset.setOnClickListener(v->{clearEffects();});
         effectHead.addView(reset);content.addView(effectHead,lp(-1,-2));gap(content,5);
+        LinearLayout modeRow=row();String[] modeNames={"Tek","Sıralı","Toplu"};for(int j=0;j<3;j++){final int m=j;TextView t=button(modeNames[j],WHITE,PURPLE,BORDER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(38),1);if(j>0)p.setMarginStart(dp(6));modeRow.addView(t,p);modes[j]=t;t.setOnClickListener(v->{if(exporting)return;stackMode=m;if(m==0&&steps.size()>1){ImageEngine.Step last=steps.get(steps.size()-1);steps.clear();steps.add(last);style=last.style;loadAdjust(last);}syncEffects();requestRender(0);});}content.addView(modeRow,lp(-1,-2));gap(content,8);
         HorizontalScrollView strip=new HorizontalScrollView(this);strip.setHorizontalScrollBarEnabled(false);strip.setClipToPadding(false);
         cardRow=row();cardRow.setGravity(Gravity.CENTER_VERTICAL);
-        for(int i=0;i<6;i++){
-            final int index=i;
+        for(int i=0;i<7;i++){
+            final int index=i-1;
             LinearLayout card=vertical();card.setGravity(Gravity.CENTER);card.setPadding(dp(5),dp(5),dp(5),dp(7));
-            Thumb thumb=new Thumb(i);card.addView(thumb,lp(-1,65));gap(card,6);
-            TextView label=txt(ImageEngine.NAMES[i],11,INK,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);card.addView(label,lp(-1,29));
+            Thumb thumb=new Thumb(index);card.addView(thumb,lp(-1,65));gap(card,6);
+            TextView label=txt(index<0?"Yok":ImageEngine.NAMES[index],11,INK,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);card.addView(label,lp(-1,29));
             LinearLayout.LayoutParams p=lp(92,-2);p.setMarginEnd(dp(7));cardRow.addView(card,p);
-            card.setClickable(true);card.setFocusable(true);card.setContentDescription(ImageEngine.NAMES[i]+" efekti");
-            card.setOnClickListener(v->{if(exporting)return;style=index;syncEffects();requestRender(0);});
+            card.setClickable(true);card.setFocusable(true);card.setContentDescription(index<0?"Yok: Orijinal fotoğraf":ImageEngine.NAMES[index]+" efekti");
+            card.setOnClickListener(v->{if(exporting)return;selectEffect(index);});
             effectCards[i]=card;effectLabels[i]=label;
         }
-        strip.addView(cardRow,new HorizontalScrollView.LayoutParams(-2,-2));content.addView(strip,lp(-1,-2));description=txt(NOTES[style],12,MUTED,false);gap(content,7);content.addView(description);gap(content,16);
+        strip.addView(cardRow,new HorizontalScrollView.LayoutParams(-2,-2));content.addView(strip,lp(-1,-2));description=txt("",12,MUTED,false);gap(content,7);content.addView(description);
+        HorizontalScrollView stepsScroll=new HorizontalScrollView(this);stepsScroll.setHorizontalScrollBarEnabled(false);stepRow=row();stepsScroll.addView(stepRow);content.addView(stepsScroll,lp(-1,-2));gap(content,10);
 
         controls=vertical();controls.setPadding(dp(14),dp(14),dp(14),dp(9));controls.setBackground(bg(WHITE,17,BORDER));
         controls.addView(txt("İnce ayar",17,INK,true));gap(controls,13);
@@ -146,29 +153,52 @@ public class MainActivity extends Activity {
         SeekBar seek=new SeekBar(this);seek.setMax(100);seek.setProgress(initial);seek.setProgressTintList(ColorStateList.valueOf(PURPLE));seek.setThumbTintList(ColorStateList.valueOf(PURPLE));seek.setProgressBackgroundTintList(ColorStateList.valueOf(LIGHT));seek.setContentDescription(name);seek.setPadding(dp(4),0,dp(4),0);
         controls.addView(seek,lp(-1,38));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar b,int p,boolean user){if(isStrength)strength=p;else line=p;value.setText(p+"%");if(user)requestRender(130);}
+            public void onProgressChanged(SeekBar b,int p,boolean user){if(isStrength)strength=p;else line=p;value.setText(p+"%");if(user){int i=stepIndex(style);if(i>=0)steps.set(i,new ImageEngine.Step(style,strength/100f,line/100f));requestRender(100);}}
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){requestRender(0);}
         });return seek;
     }
+    private void layoutEditor(){if(body==null||previewContainer==null||settingsScroll==null)return;boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;body.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams a=wide?new LinearLayout.LayoutParams(0,-1,1):lp(-1,-2);a.setMargins(dp(12),0,wide?dp(4):dp(12),dp(6));previewContainer.setLayoutParams(a);settingsScroll.setLayoutParams(wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));setPreviewHeight();}
     private void setPreviewHeight(){
         if(preview==null)return;android.content.res.Configuration c=getResources().getConfiguration();
-        int height=c.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?240:Math.max(238,Math.min(345,c.screenHeightDp*40/100));
-        ViewGroup.LayoutParams p=preview.getLayoutParams();if(p!=null){p.height=dp(height);preview.setLayoutParams(p);}
+        int height=c.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?Math.max(105,c.screenHeightDp/3):Math.max(150,Math.min(258,c.screenHeightDp*29/100));
+        ViewGroup.LayoutParams p=preview.getLayoutParams();if(p!=null){p.height=c.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?0:dp(height);if(p instanceof LinearLayout.LayoutParams)((LinearLayout.LayoutParams)p).weight=c.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?1:0;preview.setLayoutParams(p);}
+    }
+    private int stepIndex(int id){for(int i=0;i<steps.size();i++)if(steps.get(i).style==id)return i;return -1;}
+    private void loadAdjust(ImageEngine.Step st){strength=Math.round(st.strength*100);line=Math.round(st.line*100);if(strengthBar!=null){strengthBar.setProgress(strength);lineBar.setProgress(line);}}
+    private void clearEffects(){steps.clear();style=-1;strength=85;line=65;comparing=false;if(strengthBar!=null){strengthBar.setProgress(strength);lineBar.setProgress(line);}syncEffects();requestRender(0);}
+    private void selectEffect(int index){
+        if(index<0){clearEffects();return;}
+        int i=stepIndex(index);
+        if(stackMode==0){if(i<0){steps.clear();steps.add(new ImageEngine.Step(index,.85f,.65f));}style=index;loadAdjust(steps.get(0));}
+        else if(i>=0){steps.remove(i);style=steps.isEmpty()?-1:steps.get(steps.size()-1).style;if(style>=0)loadAdjust(steps.get(steps.size()-1));}
+        else{ImageEngine.Step st=new ImageEngine.Step(index,.85f,.65f);steps.add(st);style=index;loadAdjust(st);}
+        comparing=false;syncEffects();requestRender(0);
     }
     private void syncEffects(){
-        for(int i=0;i<6;i++){effectCards[i].setBackground(bg(i==style?LIGHT:WHITE,14,i==style?PURPLE:BORDER));effectLabels[i].setTextColor(i==style?PURPLE:INK);effectCards[i].setSelected(i==style);}
-        description.setText(NOTES[style]);
+        for(int i=0;i<7;i++){int id=i-1;boolean selected=id<0?steps.isEmpty():stepIndex(id)>=0;effectCards[i].setBackground(bg(selected?LIGHT:WHITE,14,selected?PURPLE:BORDER));effectLabels[i].setTextColor(selected?PURPLE:INK);effectCards[i].setSelected(selected);}
+        for(int i=0;i<3;i++){modes[i].setBackground(bg(i==stackMode?PURPLE:WHITE,12,i==stackMode?0:BORDER));modes[i].setTextColor(i==stackMode?WHITE:PURPLE);}
+        description.setText(steps.isEmpty()?"Orijinal fotoğraf • Efekt yok":stackMode==0?NOTES[style]:stackMode==1?"Efektler seçim sırasıyla birbirine uygulanır.":"Efektler orijinal üzerinde birleştirilir.");
+        stepRow.removeAllViews();for(int i=0;i<steps.size();i++){final ImageEngine.Step st=steps.get(i);final int id=st.style;TextView chip=button((stackMode==1?(i+1)+". ":"")+ImageEngine.NAMES[id],id==style?PURPLE:LIGHT,id==style?WHITE:PURPLE,0);chip.setTextSize(12);LinearLayout.LayoutParams p=lp(-2,35);p.setMarginEnd(dp(6));stepRow.addView(chip,p);chip.setOnClickListener(v->{if(exporting)return;int n=stepIndex(id);if(n>=0){style=id;loadAdjust(steps.get(n));syncEffects();}});}
+        stepRow.setVisibility(steps.isEmpty()?View.GONE:View.VISIBLE);
+        if(controls!=null)controls.setVisibility(steps.isEmpty()?View.GONE:View.VISIBLE);
+    }
+    private void openAnimation(){
+        if(exporting||loading||processing)return;Intent i=new Intent(this,AnimationActivity.class);
+        if(photo==null){startActivity(i);return;}
+        if(steps.isEmpty()||result==null){i.setData(photo);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);return;}
+        final Bitmap image=result;exporting=true;update();worker.execute(()->{try{File f=new File(MediaFileProvider.folder(this),"anim_"+System.currentTimeMillis()+".png");try(OutputStream out=new FileOutputStream(f)){if(!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("write");}Uri u=MediaFileProvider.uri(f);runOnUiThread(()->{if(dead)return;exporting=false;update();i.setData(u);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);});}catch(Exception e){runOnUiThread(()->{exporting=false;update();toast("Canlandırma resmi hazırlanamadı.");});}});
     }
     private void enabled(View v,boolean yes){v.setEnabled(yes);v.setAlpha(yes?1:.43f);}
     private void update(){
         if(dead)return;boolean available=result!=null&&!loading&&!processing&&!exporting;
         enabled(save,available);enabled(share,available);enabled(compare,result!=null&&!loading&&!exporting);
-        enabled(gallery,!loading&&!exporting);enabled(reset,!exporting);enabled(strengthBar,!exporting);enabled(lineBar,!exporting);
+        enabled(gallery,!loading&&!exporting);enabled(animateButton,!loading&&!exporting&&!processing);enabled(reset,!exporting);enabled(strengthBar,!exporting);enabled(lineBar,!exporting);
         compare.setText(comparing?"Karşılaştırmayı kapat":"Karşılaştır");
         progress.setVisibility((loading||processing||exporting)?View.VISIBLE:View.GONE);
         if(loading)status.setText("Fotoğraf açılıyor…");else if(exporting)status.setText("Yüksek çözünürlük hazırlanıyor…");else if(processing)status.setText("Efekt uygulanıyor…");
-        else if(source!=null)status.setText(comparing?"Ayırıcıyı sürükleyin":ImageEngine.NAMES[style]+" • Önizleme");else status.setText("Fotoğraf seçilmedi");
+        else if(source!=null)status.setText(comparing?"Ayırıcıyı sürükleyin":(steps.isEmpty()?"Orijinal":steps.size()>1?steps.size()+" efekt":ImageEngine.NAMES[style])+" • Önizleme");else status.setText("Fotoğraf seçilmedi");
         preview.invalidate();
     }
     private void pick(){
@@ -184,7 +214,7 @@ public class MainActivity extends Activity {
         if(request==PICK&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
             Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
             if(photo!=null&&!photo.equals(u))try{getContentResolver().releasePersistableUriPermission(photo,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
-            load(u);
+            steps.clear();style=-1;strength=85;line=65;comparing=false;syncEffects();load(u);
         }
     }
     private Bitmap decode(Uri u,int limit) throws IOException {return MediaIO.decode(this,u,limit);}
@@ -215,12 +245,13 @@ public class MainActivity extends Activity {
     private void requestRender(long delay){
         if(loading||source==null||originalPixels==null||exporting||dead)return;
         int token=generation.incrementAndGet();if(pending!=null)pending.cancel(false);
-        final int w=source.getWidth(),h=source.getHeight(),selected=style,a=strength,b=line; final int[] input=originalPixels; final ImageEngine.Face[] f=faces;
+        if(steps.isEmpty()){Bitmap old=result;result=source;processing=false;update();if(old!=null&&old!=source)old.recycle();return;}
+        final int w=source.getWidth(),h=source.getHeight(),mode=stackMode;final ImageEngine.Step[] selected=steps.toArray(new ImageEngine.Step[0]); final int[] input=originalPixels; final ImageEngine.Face[] f=faces;
         processing=true;update();
         pending=worker.schedule(()->{
             if(token!=generation.get())return;
             try{
-                int[] filtered=ImageEngine.apply(input,w,h,selected,a/100f,b/100f,f);Bitmap bitmap=Bitmap.createBitmap(filtered,w,h,Bitmap.Config.ARGB_8888);
+                int[] filtered=ImageEngine.applyStack(input,w,h,selected,mode,f);Bitmap bitmap=Bitmap.createBitmap(filtered,w,h,Bitmap.Config.ARGB_8888);
                 runOnUiThread(()->{if(dead||generation.get()!=token){bitmap.recycle();return;}Bitmap old=result;result=bitmap;processing=false;update();if(old!=null&&old!=source)old.recycle();});
             }catch(Exception|OutOfMemoryError e){runOnUiThread(()->{if(dead||token!=generation.get())return;processing=false;result=null;update();toast("Efekt uygulanamadı.");});}
         },delay,TimeUnit.MILLISECONDS);
@@ -228,12 +259,12 @@ public class MainActivity extends Activity {
     private void export(boolean doShare){
         if(photo==null||result==null||loading||processing||exporting)return;
         exporting=true;update();
-        final Uri u=photo;final int mode=style,a=strength,b=line;final ImageEngine.Face[] detected=faces;
+        final Uri u=photo;final int mode=stackMode;final ImageEngine.Step[] selected=steps.toArray(new ImageEngine.Step[0]);final ImageEngine.Face[] detected=faces;
         worker.execute(()->{
             Bitmap decoded=null,output=null;Uri saved=null;
             try{
                 decoded=decode(u,EXPORT_LIMIT);int w=decoded.getWidth(),h=decoded.getHeight();int[] src=pixels(decoded);decoded.recycle();decoded=null;
-                int[] filtered=ImageEngine.apply(src,w,h,mode,a/100f,b/100f,detected);output=Bitmap.createBitmap(filtered,w,h,Bitmap.Config.ARGB_8888);
+                int[] filtered=ImageEngine.applyStack(src,w,h,selected,mode,detected);output=Bitmap.createBitmap(filtered,w,h,Bitmap.Config.ARGB_8888);
                 File temp=new File(MediaFileProvider.folder(this),"ResimEfekt_"+System.currentTimeMillis()+".png");
                 try(OutputStream out=new FileOutputStream(temp)){if(!output.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("write");}
                 saved=MediaIO.publish(this,temp,false);final Uri done=saved;
@@ -258,12 +289,8 @@ public class MainActivity extends Activity {
             super.onDraw(c);float w=getWidth(),h=getHeight();if(w==0||h==0)return;
             Path path=new Path();path.addRoundRect(new RectF(0,0,w,h),dp(14),dp(14),Path.Direction.CW);c.save();c.clipPath(path);c.drawColor(0xffede8f5);
             if(source==null){
-                p.setColor(0xffe2d9f6);c.drawCircle(w*.5f,h*.35f,dp(57),p);
-                Drawable icon=getResources().getDrawable(R.drawable.app_icon,getTheme());int sz=dp(82),left=(int)(w/2-sz/2),top=(int)(h*.35f-sz/2);icon.setBounds(left,top,left+sz,top+sz);icon.draw(c);
-                text(c,"Fotoğrafını dönüştür",w/2,h*.62f,20,INK,true);
-                text(c,"Galeriden bir fotoğraf seç",w/2,h*.62f+dp(24),13,MUTED,false);
-                p.setColor(PURPLE);RectF b=new RectF(w/2-dp(72),h*.62f+dp(37),w/2+dp(72),h*.62f+dp(75));c.drawRoundRect(b,dp(12),dp(12),p);
-                text(c,"Fotoğraf seç",w/2,b.centerY()+dp(5),14,WHITE,true);
+                float cy=h*.29f;int sz=(int)Math.min(dp(68),h*.36f);Drawable icon=getResources().getDrawable(R.drawable.app_icon,getTheme());int left=(int)(w/2-sz/2),top=(int)(cy-sz/2);icon.setBounds(left,top,left+sz,top+sz);icon.draw(c);
+                text(c,"Fotoğraf seç",w/2,h*.64f,18,INK,true);p.setColor(PURPLE);RectF b=new RectF(w/2-dp(65),Math.max(h*.68f,h-dp(39)),w/2+dp(65),h-dp(4));c.drawRoundRect(b,dp(10),dp(10),p);text(c,"Galeriyi aç",w/2,b.centerY()+dp(5),13,WHITE,true);
             }else{
                 Bitmap b=result==null?source:result;float scale=Math.min(w/b.getWidth(),h/b.getHeight());float iw=b.getWidth()*scale,ih=b.getHeight()*scale;image.set((w-iw)/2,(h-ih)/2,(w+iw)/2,(h+ih)/2);
                 c.drawColor(0xff252330);p.setColor(WHITE);c.drawBitmap(b,null,image,p);
@@ -272,7 +299,7 @@ public class MainActivity extends Activity {
                     p.setColor(WHITE);p.setStrokeWidth(dp(2));c.drawLine(x,image.top,x,image.bottom,p);c.drawCircle(x,image.centerY(),dp(16),p);
                     p.setColor(PURPLE);p.setStrokeWidth(dp(2));float cy=image.centerY();c.drawLine(x-dp(8),cy,x-dp(3),cy-dp(5),p);c.drawLine(x-dp(8),cy,x-dp(3),cy+dp(5),p);c.drawLine(x+dp(8),cy,x+dp(3),cy-dp(5),p);c.drawLine(x+dp(8),cy,x+dp(3),cy+dp(5),p);
                     pill(c,"ORİJİNAL",image.left+dp(5),image.top+dp(7));pill(c,"EFEKT",Math.max(image.left+dp(5),image.right-dp(55)),image.top+dp(7));
-                }else if(result!=null)pill(c,"SONUÇ",dp(9),dp(9));
+                }else if(result!=null)pill(c,steps.isEmpty()?"ORİJİNAL":"SONUÇ",dp(9),dp(9));
             }
             c.restore();
         }
@@ -290,6 +317,7 @@ public class MainActivity extends Activity {
         final int mode;final Paint p=new Paint(3);Thumb(int mode){super(MainActivity.this);this.mode=mode;setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);float w=getWidth(),h=getHeight();c.save();Path path=new Path();path.addRoundRect(new RectF(0,0,w,h),dp(10),dp(10),Path.Direction.CW);c.clipPath(path);
+            if(mode<0){c.drawColor(0xffe9eef6);p.setColor(0xff739bc3);c.drawRoundRect(new RectF(w*.12f,h*.14f,w*.88f,h*.86f),dp(5),dp(5),p);p.setColor(0xffffd178);c.drawCircle(w*.71f,h*.32f,w*.08f,p);p.setColor(0xff327a68);Path m=new Path();m.moveTo(w*.12f,h*.78f);m.lineTo(w*.39f,h*.40f);m.lineTo(w*.58f,h*.62f);m.lineTo(w*.75f,h*.44f);m.lineTo(w*.88f,h*.78f);m.close();c.drawPath(m,p);c.restore();return;}
             c.drawColor(THUMB[mode]);c.scale(w/82f,h/65f);
             p.setStyle(Paint.Style.FILL);p.setColor(mode==2||mode==3?0xffeeeeee:mode==5?0xfff2dfad:0xfff9d995);c.drawCircle(43,32,24,p);
             p.setColor(mode==2?0xffa8a8a8:mode==3?0xff202020:0xff383048);c.drawOval(23,9,63,51,p);
