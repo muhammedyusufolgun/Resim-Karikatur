@@ -18,23 +18,21 @@ public final class Scene {
     final Bitmap source,base;final ArrayList<Sprite> sprites=new ArrayList<>();final boolean paper;
     final int width,height,ambient,mode;final int[] weather,globalMotion;final float speed;
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    public final ArrayList<Region> regions;public final MotionPlan commandPlan; Bitmap overlay; int overlayAlpha=128;
+    public final ArrayList<Region> regions; Bitmap overlay; int overlayAlpha=128;
     public void setOverlay(Bitmap bitmap,int alpha){overlay=bitmap;overlayAlpha=Math.max(0,Math.min(255,alpha));}
-    // Compatibility constructor for callers that apply one movement.
-    public Scene(Bitmap input,ArrayList<Region> manual,int movement,String command,int environment){this(input,manual,movement==0?new int[0]:new int[]{movement},command,environment==0?new int[0]:new int[]{environment},MotionPlan.SINGLE,true);}
-    public Scene(Bitmap input,ArrayList<Region> manual,int[] moves,String command,int[] environments,int composition,boolean autoDetect){
+    public Scene(Bitmap input,ArrayList<Region> manual,int[] moves,int[] environments,int composition,boolean autoDetect){
         source=input;width=input.getWidth();height=input.getHeight();int[] pixels=new int[width*height];input.getPixels(pixels,0,width,0,0,width,height);
         long rr=0,gg=0,bb=0,bright=0,n=0;for(int y=0;y<height;y+=Math.max(1,height/100))for(int x=0;x<width;x+=Math.max(1,width/100)){
             if(x>width*.06&&x<width*.94&&y>height*.06&&y<height*.94)continue;int color=pixels[y*width+x];int r=color>>16&255,g=color>>8&255,b=color&255;
             rr+=r;gg+=g;bb+=b;n++;if(Math.min(r,Math.min(g,b))>155&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<60)bright++;
         }
         ambient=Color.rgb((int)(rr/Math.max(1,n)),(int)(gg/Math.max(1,n)),(int)(bb/Math.max(1,n)));paper=bright>n*.72;
-        commandPlan=MotionPlan.parse(command,composition);mode=commandPlan.mode;speed=commandPlan.speed;
-        int[] cmds=commandPlan.moves;globalMotion=cmds.length>0?cmds:moves.length>0?moves:new int[]{autoDetect?5:15};
-        LinkedHashSet<Integer> env=new LinkedHashSet<>();for(int v:environments)if(v>0)env.add(v);for(int v:commandPlan.weather)env.add(v);weather=MotionPlan.array(env);
+        mode=composition;speed=1f;
+        globalMotion=moves.length>0?moves:new int[]{autoDetect?5:15};
+        LinkedHashSet<Integer> env=new LinkedHashSet<>();for(int v:environments)if(v>0)env.add(v);weather=MotionPlan.array(env);
         regions=manual!=null?new ArrayList<>(manual):paper&&autoDetect?autoRegions(pixels):new ArrayList<>();
-        // If no distinct subject is found, an explicit travel command moves the whole image as a layer.
-        if(regions.isEmpty()&&manual==null&&(MotionPath.travels(globalMotion)||commandPlan.hasTargets()))
+        // If no distinct subject is found, an explicit travel selection moves the whole image as a layer.
+        if(regions.isEmpty()&&manual==null&&(MotionPath.travels(globalMotion)))
             regions.add(new Region(new RectF(0,0,1,1),globalMotion,null,false));
         int[] background=pixels.clone();int regionIndex=0;
         for(Region reg:regions){
@@ -55,13 +53,12 @@ public final class Scene {
                     int c1=color,c2=fill,inv=255-selected;background[y*width+x]=Color.rgb(((c1>>16&255)*inv+(c2>>16&255)*selected)/255,((c1>>8&255)*inv+(c2>>8&255)*selected)/255,((c1&255)*inv+(c2&255)*selected)/255);
                 }
             }
-            int[] parsed=commandPlan.forRegion(regionIndex);int[] movement=parsed.length>0?parsed:reg.moves.length>0?reg.moves:commandPlan.hasTargets()?new int[]{15}:manual==null&&moves.length>0?moves:new int[]{16};
+            int[] movement=reg.moves.length>0?reg.moves:manual==null&&moves.length>0?moves:new int[]{16};
             sprites.add(new Sprite(Bitmap.createBitmap(ar,rw,rh,Bitmap.Config.ARGB_8888),rect,movement));regionIndex++;
         }
         base=sprites.isEmpty()?input:Bitmap.createBitmap(background,width,height,Bitmap.Config.ARGB_8888);
     }
     private int edgeFill(int[] pixels,int x,int y,Rect rect){int dl=x-rect.left,dr=rect.right-1-x,dt=y-rect.top,db=rect.bottom-1-y;int min=Math.min(Math.min(dl,dr),Math.min(dt,db));if(min==dl&&rect.left>0)return pixels[y*width+rect.left-1];if(min==dr&&rect.right<width)return pixels[y*width+rect.right];if(min==dt&&rect.top>0)return pixels[(rect.top-1)*width+x];if(rect.bottom<height)return pixels[rect.bottom*width+x];return ambient;}
-    static int commandMotion(String s){int[] a=MotionPlan.parse(s,MotionPlan.SINGLE).moves;return a.length==0?0:a[0];}
     static int distance(int a,int b){return Math.max(Math.abs((a>>16&255)-(b>>16&255)),Math.max(Math.abs((a>>8&255)-(b>>8&255)),Math.abs((a&255)-(b&255))));}
     public void release(){if(base!=source&&!base.isRecycled())base.recycle();for(Sprite sprite:sprites)if(!sprite.bitmap.isRecycled())sprite.bitmap.recycle();}
     private ArrayList<Region> autoRegions(int[] px){

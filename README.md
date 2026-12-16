@@ -1,30 +1,29 @@
-# Resim Efekt 4.0
+# Resim Efekt 5.0
 
-Android 8+ çevrimdışı fotoğraf ve çizim canlandırma stüdyosu. Muhammed Yusuf OLGUN için hazırlanmıştır.
+Muhammed Yusuf OLGUN için hazırlanmış, Android 8+ çevrimdışı fotoğraf efektleri ve çizim canlandırma uygulaması.
 
-## 4.0 güncellemesi
-- Seçili alan dört köşe ve merkez arasında dolaşabilir; yönler resim kenarlarına kadar ilerler. Sıralı hareketler önceki konumu korur. Büyük alanlar hareket edebilmek için küçültülür.
-- Manuel ve Türkçe komut modunda metin girişi, canlı önizleme ve numaralı alan komutları birlikte çalışır. Örnek: “Önce sağ üst, sonra sağ alt, sonra sol alt, sonra sol üst”. “Her köşeyi dolaş” otomatik rota oluşturur.
-- Hareket, Ses, Görsel efekt sekmeleri. Sistem dosya seçicisinden müzik ve ses efekti ayrı ayrı eklenir; Android'in okuyabildiği ses dosyaları 44,1 kHz mono PCM'e çevrilir. İlk 10 saniye; kısa müzik tekrar eder, ses efekti bir kez oynar. Ses seviyesi ve hazır sesler karıştırılabilir. Aynı karışım önizleme ve AAC çıktısında kullanılır.
-- Dışarıdan PNG/JPG veya desteklenen sabit görsel, fotoğraf üzerine transparan katman olarak eklenir, saydamlığı düzenlenebilir. Hareketli görsel efekt dosyaları desteklenmez.
-- Komutlar çevrimdışı kural temelli çalışır; üretken yapay zekâ veya yeni anatomik hareket üretmez.
+## 5.0
+- Modern açık arayüz: beyaz kartlar, indigo aktif seçimler, fotoğraf efektleri ve canlandırma için ayrı aktif sekmeler; telefon yatay çevrildiğinde başlık ve ana kontroller korunur.
+- Her iki ekranda başlığa veya yanındaki × işaretine dokunmak, yalnızca düzenleyicideki fotoğrafı kaldırır. Galeri dosyaları silinmez. Devam eden kaydetme/MP4 oluşturma işleminde kaldırma engellenir.
+- Fotoğraf efektlerinde ince ayar kaydırıcıları kaldırıldı. Efektler sabit ayarlarla uygulanır; orijinal fotoğraf için ilk seçenek Yok. Fotoğraf seçildiğinde filtre kartları gerçek fotoğraftan oluşturulmuş küçük önizlemeler gösterir.
+- Türkçe metin komutu ve çözümleyicisi kaldırıldı. Canlandırma yalnızca Otomatik ve Manuel alan yöntemlerinden, hareket düğmelerinden yönetilir.
+- Önceki hareket rotaları, ses/görsel dosya ekleme ve MP4 çıkışı korunmuştur.
 
 ## Fotoğraf efektleri
-- Başlangıç ve yeni fotoğraf için **Yok**: orijinal görüntüyü geri getirir; altı filtre korunur.
-- Tek: bir filtre. Sıralı: seçilen sırada zincir. Toplu: filtreleri ayrı ayrı orijinale işleyip eşit ağırlıkla birleştirir. Alt listede seçili filtreye dokunarak güç ve kontur ayarlanır. Filtre kartına yeniden dokunmak çoklu modda filtreyi kaldırır.
-- Sabit önizleme, yüz algılama, sürüklenebilir orijinal karşılaştırması, PNG kaydetme, paylaşma; mevcut sonuç doğrudan canlandırmaya aktarılabilir.
+- Yeni fotoğraf orijinal haliyle açılır. Altı filtre, Yok, Tek, Sıralı ve Toplu modları; sıralı modda kartların üzerinde seçim sırası görünür.
+- Canlı sonuç, orijinal karşılaştırması, PNG kaydetme ve paylaşım. Mevcut sonuç canlandırmaya aktarılabilir.
 
 ## Canlandırma
-- Otomatik, Manuel ve Türkçe komut aynı satırda.
-- Kâğıda çizilen şekiller için otomatik bölge algılama, normal fotoğrafta kamera hareketi.
-- Manuel: dikdörtgen, kare, serbest el ile kapalı çokgen maskesi; en fazla sekiz alan. Alanı dokunarak seçin, içine dokunup sürükleyin, köşe tutamacıyla veya iki parmakla büyütüp küçültün. Alanı büyüt ile büyük düzenleyici açılır. Her alan için ayrı hareketler seçilebilir; canlı video önizleme düzenleyicinin yanındadır.
-- Tekli, sıralı veya toplu hareket ve hava efekti. Sıralı modda seçim sırası numaralıdır. Her ayar ve Türkçe metin değişiminden sonra önizleme yeniden hesaplanır. Ses önizleme düğmesi PCM müziği/ses efektini oynatır.
-- Türkçe komut örnekleri: “1. alan sağa gitsin, 2. alan zıplasın”; “Önce dön sonra yukarı çık”; “Aynı anda dans et ve yağmur yağsın.” Hızlı/yavaş ve temel yön/hareket/ortam ifadeleri işlenir. Tanınmayan komut durumunda bilgi gösterilir. Üretken AI, anatomik iskelet, semantik nesne modeli ve sınırsız komutlar mevcut değildir.
-- Video: sabit 720p, 30 FPS, 300 kare, 10 saniye. Yatay 1280×720/dikey 720×1280, H.264 (Baseline öncelikli) ve AAC-LC 44,1 kHz. MP4 dosyası oluşturulduktan sonra çözünürlük, kare sayısı ve ses parçası doğrulanır. Android 10+ galeriye otomatik kayıt; eski Android'de belge seçicisi. WhatsApp ve e-posta için Android sistem paylaşımı.
-- İnternet izni yok, sunucusuz, reklamsız ve filigransız. Normal fotoğraftan alan koparmada arka plan komşu renklerle yaklaşık doldurulur; gerçekçi üretken video değildir.
+- Otomatik: kâğıttaki şekiller için bölge algılama, diğer fotoğraflarda kamera hareketi veya açıkça seçilmiş hareket.
+- Manuel alan: dikdörtgen, kare, serbest el ile seçim. En fazla sekiz alan. Alanı dokunarak seçin, sürükleyin, köşelerinden veya iki parmakla boyutlandırın. Alan seç/düzenle ile büyük düzenleyici açılır.
+- Hareket düğmeleri: Dolaş, dört köşe, merkez, yönler, dönme, uçma, zıplama vb. Tekli, sıralı, toplu uygulama. Büyük alanlar hareket için küçültülebilir.
+- Ses: cihazın okuyabildiği müzik ve ses efekti dosyaları ayrı seçilir; ilk 10 saniye, kısa müzik tekrarlanır, efekt başta bir kez oynar. Hazır ses ve harici ses karışımı önizlemede ve MP4'te kullanılır.
+- Görsel efekt: ortam efektleri ve PNG/JPG gibi desteklenen sabit katmanlar; saydamlık ayarı. Hareketli katman dosyaları desteklenmez.
+- MP4: 10 saniye, 30 FPS, 300 kare, sabit 720p (1280×720 veya 720×1280), H.264 ve AAC-LC 44,1 kHz. Android 10+ galeriye kayıt, eski Android belge seçicisi. Sistem paylaşımıyla WhatsApp ve e-posta.
+- İnternet izni yok, sunucusuz, reklamsız. Hareketler 2D dönüşümlerdir, üretken video değildir.
 
 ## Derleme ve test
-Android Studio: SDK 35, min SDK 26, JDK 17, Gradle 8.9. GitHub Actions SDK komut satırı araçlarını kullanır ve debug imzalı APK oluşturur. Ana kullanıcının yerel APK'sı önceki yerel sürümle aynı anahtarla imzalanır; CI imzası farklıdır.
+Android SDK 35, min SDK 26, JDK 17. GitHub Actions SDK araçlarıyla derler ve imzalı APK üretir. Kullanıcıya sunulan yerel APK önceki yerel sürümle aynı anahtarla imzalanır; CI imzası farklıdır.
 
 ```sh
 mkdir -p out/test
@@ -33,4 +32,4 @@ java -cp out/test EngineTest
 java -cp out/test FeatureTest
 ```
 
-Cihazın H.264/AAC kodlayıcı desteği, bellek ve disk alanı gerekir. Fiziksel cihazda kamera, dokunma jestleri, sesli MP4 ve üçüncü taraf paylaşım uygulaması testi ayrıca yapılmalıdır.
+Fiziksel Android cihazda dokunma, ekran yerleşimi, video kodlama, ses ve üçüncü taraf paylaşımı ayrıca doğrulanmalıdır.
