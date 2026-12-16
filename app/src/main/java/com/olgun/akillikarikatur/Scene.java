@@ -18,7 +18,8 @@ public final class Scene {
     final Bitmap source,base;final ArrayList<Sprite> sprites=new ArrayList<>();final boolean paper;
     final int width,height,ambient,mode;final int[] weather,globalMotion;final float speed;
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    public final ArrayList<Region> regions;public final MotionPlan commandPlan;
+    public final ArrayList<Region> regions;public final MotionPlan commandPlan; Bitmap overlay; int overlayAlpha=128;
+    public void setOverlay(Bitmap bitmap,int alpha){overlay=bitmap;overlayAlpha=Math.max(0,Math.min(255,alpha));}
     // Compatibility constructor for callers that apply one movement.
     public Scene(Bitmap input,ArrayList<Region> manual,int movement,String command,int environment){this(input,manual,movement==0?new int[0]:new int[]{movement},command,environment==0?new int[0]:new int[]{environment},MotionPlan.SINGLE,true);}
     public Scene(Bitmap input,ArrayList<Region> manual,int[] moves,String command,int[] environments,int composition,boolean autoDetect){
@@ -32,6 +33,9 @@ public final class Scene {
         int[] cmds=commandPlan.moves;globalMotion=cmds.length>0?cmds:moves.length>0?moves:new int[]{autoDetect?5:15};
         LinkedHashSet<Integer> env=new LinkedHashSet<>();for(int v:environments)if(v>0)env.add(v);for(int v:commandPlan.weather)env.add(v);weather=MotionPlan.array(env);
         regions=manual!=null?new ArrayList<>(manual):paper&&autoDetect?autoRegions(pixels):new ArrayList<>();
+        // If no distinct subject is found, an explicit travel command moves the whole image as a layer.
+        if(regions.isEmpty()&&manual==null&&(MotionPath.travels(globalMotion)||commandPlan.hasTargets()))
+            regions.add(new Region(new RectF(0,0,1,1),globalMotion,null,false));
         int[] background=pixels.clone();int regionIndex=0;
         for(Region reg:regions){
             RectF r=reg.box;int l=Math.max(0,Math.round(r.left*width)),t=Math.max(0,Math.round(r.top*height)),right=Math.min(width,Math.round(r.right*width)),bottom=Math.min(height,Math.round(r.bottom*height));
@@ -44,14 +48,14 @@ public final class Scene {
             for(int y=t;y<bottom;y++)for(int x=l;x<right;x++){
                 int color=pixels[y*width+x],selected=mask==null?255:mask[k]>>>24;
                 int alpha=selected;
-                if(paper){int delta=distance(color,ambient);alpha=alpha*Math.max(0,Math.min(255,(delta-18)*8))/255;}
+                if(paper&&!(l==0&&t==0&&right==width&&bottom==height)){int delta=distance(color,ambient);alpha=alpha*Math.max(0,Math.min(255,(delta-18)*8))/255;}
                 ar[k++]=alpha<<24|color&0xffffff;if(selected>0){
                     // Preserve unselected pixels, approximate filled background from the neighboring edge.
                     int fill=paper?ambient:edgeFill(pixels,x,y,rect);
                     int c1=color,c2=fill,inv=255-selected;background[y*width+x]=Color.rgb(((c1>>16&255)*inv+(c2>>16&255)*selected)/255,((c1>>8&255)*inv+(c2>>8&255)*selected)/255,((c1&255)*inv+(c2&255)*selected)/255);
                 }
             }
-            int[] parsed=commandPlan.forRegion(regionIndex);int[] movement=parsed.length>0?parsed:commandPlan.hasTargets()?new int[]{15}:reg.moves.length>0?reg.moves:manual==null&&moves.length>0?moves:new int[]{rect.width()>rect.height()*1.5?1:rect.height()>rect.width()*1.35?2:3};
+            int[] parsed=commandPlan.forRegion(regionIndex);int[] movement=parsed.length>0?parsed:reg.moves.length>0?reg.moves:commandPlan.hasTargets()?new int[]{15}:manual==null&&moves.length>0?moves:new int[]{16};
             sprites.add(new Sprite(Bitmap.createBitmap(ar,rw,rh,Bitmap.Config.ARGB_8888),rect,movement));regionIndex++;
         }
         base=sprites.isEmpty()?input:Bitmap.createBitmap(background,width,height,Bitmap.Config.ARGB_8888);
@@ -83,19 +87,19 @@ public final class Scene {
             float t=local*speed,phase=(float)(t*Math.PI*2/3),wave=(float)Math.sin(phase),bounce=(float)Math.abs(Math.sin(t*Math.PI));
             float xAmp=Math.min(width*(full?.04f:.12f),rw*.42f),yAmp=Math.min(height*(full?.035f:.12f),rh*.35f);
             switch(list[i]){
-                case 1:out.dx+=xAmp*(.5f-.5f*(float)Math.cos(phase));break;
-                case 8:out.dx-=xAmp*(.5f-.5f*(float)Math.cos(phase));break;
+                case 1:if(full)out.dx+=xAmp*(.5f-.5f*(float)Math.cos(phase));break;
+                case 8:if(full)out.dx-=xAmp*(.5f-.5f*(float)Math.cos(phase));break;
                 case 2:out.dy-=bounce*yAmp;break;
                 case 3:out.rotation+=wave*(full?3:12);break;
-                case 4:out.dx+=wave*xAmp;out.dy-=yAmp*(.5f+.5f*wave);out.rotation+=wave*4;break;
+                case 4:if(full)out.dx+=wave*xAmp;out.dy-=yAmp*.3f*bounce;out.rotation+=wave*4;break;
                 case 5:out.scale*=1+.16f*(.5f-.5f*(float)Math.cos(phase));break;
                 case 6:out.rotation+=full?wave*7:t*36;break;
                 case 7:out.dx+=(float)Math.sin(t*Math.PI*16)*rw*.022f;break;
-                case 9:out.dy-=yAmp*(.5f-.5f*(float)Math.cos(phase));break;
-                case 10:out.dy+=yAmp*(.5f-.5f*(float)Math.cos(phase));break;
+                case 9:if(full)out.dy-=yAmp*(.5f-.5f*(float)Math.cos(phase));break;
+                case 10:if(full)out.dy+=yAmp*(.5f-.5f*(float)Math.cos(phase));break;
                 case 11:out.scale*=1-.16f*(.5f-.5f*(float)Math.cos(phase));break;
                 case 12:out.opacity*=.32f+.68f*(.5f+.5f*(float)Math.cos(t*Math.PI*3));break;
-                case 13:out.dx+=xAmp*(.5f-.5f*(float)Math.cos(phase));out.dy-=bounce*yAmp*.25f;out.rotation+=wave*5;break;
+                case 13:if(full)out.dx+=xAmp*(.5f-.5f*(float)Math.cos(phase));out.dy-=bounce*yAmp*.25f;out.rotation+=wave*5;break;
                 case 14:out.dx+=wave*xAmp*.45f;out.dy-=bounce*yAmp*.55f;out.rotation+=wave*12;break;
                 case 15:break;
             }
@@ -112,8 +116,18 @@ public final class Scene {
         }else{
             c.drawBitmap(base,0,0,paint);
             for(int i=0;i<sprites.size();i++){Sprite s=sprites.get(i);Rect r=s.rect;Transform t=transform(s.moves,mode,seconds,r.width(),r.height(),false);
-                t.dx=Math.max(-r.left,Math.min(width-r.right,t.dx));t.dy=Math.max(-r.top,Math.min(height-r.bottom,t.dy));
-                c.save();c.translate(t.dx,t.dy);c.rotate(t.rotation,r.exactCenterX(),r.exactCenterY());c.scale(t.scale,t.scale,r.exactCenterX(),r.exactCenterY());paint.setAlpha((int)(255*t.opacity));c.drawBitmap(s.bitmap,r.left,r.top,paint);paint.setAlpha(255);c.restore();
+                int[] effective=MotionPlan.effective(s.moves,mode);
+                boolean travel=MotionPath.travels(effective);
+                double angle=Math.toRadians(t.rotation);float ax=(float)Math.abs(Math.cos(angle)),ay=(float)Math.abs(Math.sin(angle));
+                float rawW=ax*r.width()+ay*r.height(),rawH=ay*r.width()+ax*r.height();
+                // Keep the rotated sprite inside the image. Large selections shrink to leave room to travel.
+                float maxSpan=travel?.62f:1f;t.scale=Math.min(t.scale,Math.min(width*maxSpan/rawW,height*maxSpan/rawH));
+                float halfW=rawW*t.scale/2,halfH=rawH*t.scale/2;
+                float rangeX=Math.max(0,width-2*halfW),rangeY=Math.max(0,height-2*halfH);
+                float startX=rangeX>0?MotionPath.clamp((r.exactCenterX()-halfW)/rangeX):.5f,startY=rangeY>0?MotionPath.clamp((r.exactCenterY()-halfH)/rangeY):.5f;
+                float[] pos=MotionPath.position(effective,mode,startX,startY,seconds,VideoEncoder.SECONDS,speed);
+                float cx=Math.max(halfW,Math.min(width-halfW,halfW+rangeX*pos[0]+t.dx)),cy=Math.max(halfH,Math.min(height-halfH,halfH+rangeY*pos[1]+t.dy));
+                c.save();c.translate(cx,cy);c.rotate(t.rotation);c.scale(t.scale,t.scale);paint.setAlpha((int)(255*t.opacity));c.drawBitmap(s.bitmap,-r.width()/2f,-r.height()/2f,paint);paint.setAlpha(255);c.restore();
             }
         }
         int[] env=MotionPlan.effective(weather,mode);
@@ -124,6 +138,7 @@ public final class Scene {
                 if(type==1)c.drawLine(xx,yy,xx-width*.012f,yy+height*.055f,paint);else if(type==5)c.drawLine(xx,yy,xx+width*.06f,yy-height*.008f,paint);else c.drawCircle(xx,yy,Math.max(1,width*(type==2?.004f:.0025f)),paint);
             }
         }
+        if(overlay!=null&&!overlay.isRecycled()&&overlayAlpha>0){float z=Math.min(width/(float)overlay.getWidth(),height/(float)overlay.getHeight());float ow=overlay.getWidth()*z,oh=overlay.getHeight()*z;paint.setColor(Color.WHITE);paint.setAlpha(overlayAlpha);c.drawBitmap(overlay,null,new RectF((width-ow)/2,(height-oh)/2,(width+ow)/2,(height+oh)/2),paint);}
         paint.setColor(Color.WHITE);paint.setAlpha(255);c.restore();
     }
 }

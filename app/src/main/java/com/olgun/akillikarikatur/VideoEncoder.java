@@ -11,9 +11,9 @@ public final class VideoEncoder {
     public static final int FPS=30,SECONDS=10,FRAMES=FPS*SECONDS,SAMPLE_RATE=44100;
     public interface Progress {void onProgress(int p);}
     private static void check(){if(Thread.currentThread().isInterrupted())throw new CancellationException();}
-    public static void create(Scene scene,File dst,boolean vertical,int sound,Progress progress)throws Exception{
+    public static void create(Scene scene,File dst,boolean vertical,int sound,short[] music,short[] effect,float gain,Progress progress)throws Exception{
         File dir=dst.getParentFile(),v=File.createTempFile("video_",".mp4",dir),a=File.createTempFile("audio_",".mp4",dir);
-        try{encodeVideo(scene,v,vertical?720:1280,vertical?1280:720,progress);encodeAudio(a,sound);progress.onProgress(94);merge(v,a,dst);validate(dst,vertical?720:1280,vertical?1280:720);progress.onProgress(100);}
+        try{encodeVideo(scene,v,vertical?720:1280,vertical?1280:720,progress);encodeAudio(a,sound,music,effect,gain);progress.onProgress(94);merge(v,a,dst);validate(dst,vertical?720:1280,vertical?1280:720);progress.onProgress(100);}
         catch(Exception|Error e){dst.delete();throw e;}finally{v.delete();a.delete();}
     }
     private static void encodeVideo(Scene scene,File file,int w,int h,Progress p)throws Exception{
@@ -55,12 +55,12 @@ public final class VideoEncoder {
         if(choice==2||choice==3){double local=t%1.5;double env=Math.exp(-local*14)*Math.min(1,local/.004);val+=3100*env*Math.sin(2*Math.PI*(620*local-100*local*local));}
         double fade=Math.min(1,Math.min(t/.12,(SECONDS-t)/.25));return (short)Math.max(-32767,Math.min(32767,val*Math.max(0,fade)));
     }
-    private static void encodeAudio(File file,int sound)throws Exception{
+    private static void encodeAudio(File file,int sound,short[] music,short[] effect,float gain)throws Exception{
         MediaCodec codec=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);MediaMuxer mux=null;boolean started=false,muxStarted=false;int track=-1;
         try{
             MediaFormat fmt=MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC,SAMPLE_RATE,1);fmt.setInteger(MediaFormat.KEY_AAC_PROFILE,MediaCodecInfo.CodecProfileLevel.AACObjectLC);fmt.setInteger(MediaFormat.KEY_BIT_RATE,96000);fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,8192);codec.configure(fmt,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);codec.start();started=true;
             mux=new MediaMuxer(file.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();int sample=0,total=SAMPLE_RATE*SECONDS;boolean inputEnd=false,outputEnd=false;long last=System.nanoTime();
-            while(!outputEnd){check();if(!inputEnd){int idx=codec.dequeueInputBuffer(10000);if(idx>=0){ByteBuffer in=codec.getInputBuffer(idx);in.clear();in.order(ByteOrder.LITTLE_ENDIAN);int count=Math.min(Math.min(1024,in.remaining()/2),total-sample);for(int j=0;j<count;j++)in.putShort(pcm(sample+j,sound));codec.queueInputBuffer(idx,0,count*2,sample*1000000L/SAMPLE_RATE,count==0?MediaCodec.BUFFER_FLAG_END_OF_STREAM:0);sample+=count;inputEnd=count==0;last=System.nanoTime();}}
+            while(!outputEnd){check();if(!inputEnd){int idx=codec.dequeueInputBuffer(10000);if(idx>=0){ByteBuffer in=codec.getInputBuffer(idx);in.clear();in.order(ByteOrder.LITTLE_ENDIAN);int count=Math.min(Math.min(1024,in.remaining()/2),total-sample);for(int j=0;j<count;j++)in.putShort(AudioMix.mix(pcm(sample+j,sound),music,effect,sample+j,gain));codec.queueInputBuffer(idx,0,count*2,sample*1000000L/SAMPLE_RATE,count==0?MediaCodec.BUFFER_FLAG_END_OF_STREAM:0);sample+=count;inputEnd=count==0;last=System.nanoTime();}}
                 int n=codec.dequeueOutputBuffer(info,10000);if(n==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){track=mux.addTrack(codec.getOutputFormat());mux.start();muxStarted=true;last=System.nanoTime();}
                 else if(n>=0){ByteBuffer out=codec.getOutputBuffer(n);if(out!=null&&info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0&&muxStarted){out.position(info.offset);out.limit(info.offset+info.size);mux.writeSampleData(track,out,info);}outputEnd=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;codec.releaseOutputBuffer(n,false);last=System.nanoTime();}
                 if(System.nanoTime()-last>20_000_000_000L)throw new IOException("Ses kodlama zaman aşımı");

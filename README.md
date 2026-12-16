@@ -1,6 +1,13 @@
-# Resim Efekt 3.0
+# Resim Efekt 4.0
 
 Android 8+ çevrimdışı fotoğraf ve çizim canlandırma stüdyosu. Muhammed Yusuf OLGUN için hazırlanmıştır.
+
+## 4.0 güncellemesi
+- Seçili alan dört köşe ve merkez arasında dolaşabilir; yönler resim kenarlarına kadar ilerler. Sıralı hareketler önceki konumu korur. Büyük alanlar hareket edebilmek için küçültülür.
+- Manuel ve Türkçe komut modunda metin girişi, canlı önizleme ve numaralı alan komutları birlikte çalışır. Örnek: “Önce sağ üst, sonra sağ alt, sonra sol alt, sonra sol üst”. “Her köşeyi dolaş” otomatik rota oluşturur.
+- Hareket, Ses, Görsel efekt sekmeleri. Sistem dosya seçicisinden müzik ve ses efekti ayrı ayrı eklenir; Android'in okuyabildiği ses dosyaları 44,1 kHz mono PCM'e çevrilir. İlk 10 saniye; kısa müzik tekrar eder, ses efekti bir kez oynar. Ses seviyesi ve hazır sesler karıştırılabilir. Aynı karışım önizleme ve AAC çıktısında kullanılır.
+- Dışarıdan PNG/JPG veya desteklenen sabit görsel, fotoğraf üzerine transparan katman olarak eklenir, saydamlığı düzenlenebilir. Hareketli görsel efekt dosyaları desteklenmez.
+- Komutlar çevrimdışı kural temelli çalışır; üretken yapay zekâ veya yeni anatomik hareket üretmez.
 
 ## Fotoğraf efektleri
 - Başlangıç ve yeni fotoğraf için **Yok**: orijinal görüntüyü geri getirir; altı filtre korunur.
@@ -21,7 +28,7 @@ Android Studio: SDK 35, min SDK 26, JDK 17, Gradle 8.9. GitHub Actions SDK komut
 
 ```sh
 mkdir -p out/test
-javac -encoding UTF-8 -d out/test app/src/main/java/com/olgun/akillikarikatur/ImageEngine.java app/src/main/java/com/olgun/akillikarikatur/MotionPlan.java tests/EngineTest.java tests/FeatureTest.java
+javac -encoding UTF-8 -d out/test app/src/main/java/com/olgun/akillikarikatur/ImageEngine.java app/src/main/java/com/olgun/akillikarikatur/MotionPlan.java app/src/main/java/com/olgun/akillikarikatur/MotionPath.java app/src/main/java/com/olgun/akillikarikatur/AudioMix.java tests/EngineTest.java tests/FeatureTest.java
 java -cp out/test EngineTest
 java -cp out/test FeatureTest
 ```
